@@ -89,19 +89,19 @@ backend-audit:
   services:
     - docker:28-dind
   before_script: *docker-before-script
-  script:
-    - docker run --rm -v ${PWD}/src/be:/app -w /app composer:2.11 audit --locked --no-interaction --format=json > composer-audit.json || true
-    - cat composer-audit.json
-    - BLOCKING=$(jq '[ .advisories[]? | ((.severity // "high") as $sev | select($sev == "critical" or $sev == "high")) ] | length' composer-audit.json)
-    - echo "blocking (critical/high/unknown-severity) composer advisories: $BLOCKING"
-    - if [ "$BLOCKING" != "0" ]; then echo "New critical/high composer advisory on src/be"; exit 1; fi
-    - docker run --rm -v ${PWD}/src/be:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
-    - ALLOW='GHSA-fc5q-39xc-vjpf'
-    - CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
-    - UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
-    - UNALLOWED_COUNT=$(echo "$UNALLOWED" | jq 'length')
-    - echo "critical=$CRIT  unallowed-high/critical-advisories=$UNALLOWED"
-    - if [ "$CRIT" != "0" ] || [ "$UNALLOWED_COUNT" != "0" ]; then echo "New critical/high npm advisory on src/be not covered by allowlist"; exit 1; fi
+  script: |
+    docker run --rm -v ${PWD}/src/be:/app -w /app composer:2.11 audit --locked --no-interaction --format=json > composer-audit.json || true
+    cat composer-audit.json
+    BLOCKING=$(jq '[ .advisories[]? | ((.severity // "high") as $sev | select($sev == "critical" or $sev == "high")) ] | length' composer-audit.json)
+    echo "blocking (critical/high/unknown-severity) composer advisories: $BLOCKING"
+    if [ "$BLOCKING" != "0" ]; then echo "New critical/high composer advisory on src/be"; exit 1; fi
+    docker run --rm -v ${PWD}/src/be:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
+    ALLOW="GHSA-fc5q-39xc-vjpf"
+    CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
+    UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
+    UNALLOWED_COUNT=$(echo "$UNALLOWED" | jq 'length')
+    echo "critical=$CRIT  unallowed-high/critical-advisories=$UNALLOWED"
+    if [ "$CRIT" != "0" ] || [ "$UNALLOWED_COUNT" != "0" ]; then echo "New critical/high npm advisory on src/be not covered by allowlist"; exit 1; fi
   needs: [backend-test]
   rules:
     - changes:
@@ -116,14 +116,14 @@ frontend-audit:
   services:
     - docker:28-dind
   before_script: *docker-before-script
-  script:
-    - docker run --rm -v $(pwd)/src/fe:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
-    - ALLOW='GHSA-fc5q-39xc-vjpf'
-    - CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
-    - UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
-    - UNALLOWED_COUNT=$(echo "$UNALLOWED" | jq 'length')
-    - echo "critical=$CRIT  unallowed-high/critical-advisories=$UNALLOWED"
-    - if [ "$CRIT" != "0" ] || [ "$UNALLOWED_COUNT" != "0" ]; then echo "New critical/high npm advisory on src/fe not covered by allowlist"; exit 1; fi
+  script: |
+    docker run --rm -v ${PWD}/src/fe:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
+    ALLOW="GHSA-fc5q-39xc-vjpf"
+    CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
+    UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
+    UNALLOWED_COUNT=$(echo "$UNALLOWED" | jq 'length')
+    echo "critical=$CRIT  unallowed-high/critical-advisories=$UNALLOWED"
+    if [ "$CRIT" != "0" ] || [ "$UNALLOWED_COUNT" != "0" ]; then echo "New critical/high npm advisory on src/fe not covered by allowlist"; exit 1; fi
   needs: [frontend-test]
   rules:
     - changes:
