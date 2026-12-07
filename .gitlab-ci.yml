@@ -90,12 +90,12 @@ backend-audit:
     - docker:28-dind
   before_script: *docker-before-script
   script:
-    - docker run --rm -v $(pwd)/src/be:/app -w /app composer:2.11 audit --locked --no-interaction --format=json > composer-audit.json || true
+    - docker run --rm -v ${PWD}/src/be:/app -w /app composer:2.11 audit --locked --no-interaction --format=json > composer-audit.json || true
     - cat composer-audit.json
     - BLOCKING=$(jq '[ .advisories[]? | ((.severity // "high") as $sev | select($sev == "critical" or $sev == "high")) ] | length' composer-audit.json)
     - echo "blocking (critical/high/unknown-severity) composer advisories: $BLOCKING"
     - if [ "$BLOCKING" != "0" ]; then echo "New critical/high composer advisory on src/be"; exit 1; fi
-    - docker run --rm -v $(pwd)/src/be:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
+    - docker run --rm -v ${PWD}/src/be:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
     - ALLOW='GHSA-fc5q-39xc-vjpf'
     - CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
     - UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
