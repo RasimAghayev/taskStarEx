@@ -60,3 +60,10 @@
 /src/fe/.env
 /src/fe/.env.*
 /src/fe/!.env.example
+
+# Repo standards: secrets and IDE artifacts (CLAUDE.md)
+*.pem
+id_rsa*
+id_ed25519*
+.idea/
+

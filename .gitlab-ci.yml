@@ -1,0 +1,147 @@
+stages:
+  - quality
+  - test
+  - audit
+  - build-validate
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+
+.docker-before-script: &docker-before-script
+  - apk add --no-cache docker-cli docker-compose
+  - docker version
+
+backend-quality:
+  stage: quality
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script:
+    - docker build --target build -t be-build:ci -f php.dockerfile .
+    - docker run --rm be-build:ci ./vendor/bin/pint --test
+    - docker run --rm be-build:ci ./vendor/bin/phpstan analyse --memory-limit=512M
+  rules:
+    - changes:
+        - src/be/**/*
+        - php.dockerfile
+        - nginx.dockerfile
+        - server/**/*
+        - docker-compose.yml
+        - .dockerignore
+        - .github/workflows/ci.yml
+
+frontend-quality:
+  stage: quality
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script:
+    - docker build --target build -t fe-build:ci -f node.dockerfile .
+    - docker run --rm fe-build:ci sh -c "npx nuxt prepare && npm run lint"
+  rules:
+    - changes:
+        - src/fe/**/*
+        - node.dockerfile
+        - docker-compose.yml
+        - .github/workflows/ci.yml
+
+backend-test:
+  stage: test
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script:
+    - docker build --target test -f php.dockerfile .
+  needs: [backend-quality]
+  rules:
+    - changes:
+        - src/be/**/*
+        - php.dockerfile
+        - nginx.dockerfile
+        - server/**/*
+        - docker-compose.yml
+        - .dockerignore
+        - .github/workflows/ci.yml
+
+frontend-test:
+  stage: test
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script:
+    - docker build --target test -f node.dockerfile .
+  needs: [frontend-quality]
+  rules:
+    - changes:
+        - src/fe/**/*
+        - node.dockerfile
+        - docker-compose.yml
+        - .github/workflows/ci.yml
+
+backend-audit:
+  stage: audit
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script: |
+    docker run --rm -v ${PWD}/src/be:/app -w /app composer:2.11 audit --locked --no-interaction --format=json > composer-audit.json || true
+    cat composer-audit.json
+    BLOCKING=$(jq '[ .advisories[]? | ((.severity // "high") as $sev | select($sev == "critical" or $sev == "high")) ] | length' composer-audit.json)
+    echo "blocking (critical/high/unknown-severity) composer advisories: $BLOCKING"
+    if [ "$BLOCKING" != "0" ]; then echo "New critical/high composer advisory on src/be"; exit 1; fi
+    docker run --rm -v ${PWD}/src/be:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
+    ALLOW="GHSA-fc5q-39xc-vjpf"
+    CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
+    UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
+    UNALLOWED_COUNT=$(echo "$UNALLOWED" | jq 'length')
+    echo "critical=$CRIT  unallowed-high/critical-advisories=$UNALLOWED"
+    if [ "$CRIT" != "0" ] || [ "$UNALLOWED_COUNT" != "0" ]; then echo "New critical/high npm advisory on src/be not covered by allowlist"; exit 1; fi
+  needs: [backend-test]
+  rules:
+    - changes:
+        - src/be/**/*
+        - php.dockerfile
+        - docker-compose.yml
+        - .dockerignore
+
+frontend-audit:
+  stage: audit
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script: |
+    docker run --rm -v ${PWD}/src/fe:/app -w /app node:26-alpine sh -c "npm ci && npm audit --json > npm-audit.json || true"
+    ALLOW="GHSA-fc5q-39xc-vjpf"
+    CRIT=$(jq '.metadata.vulnerabilities.critical' npm-audit.json)
+    UNALLOWED=$(jq --arg allow "$ALLOW" '[ .vulnerabilities[]? | select(.severity=="critical" or .severity=="high") | .via[]? | select(type=="object") | (.url // "") ] | map(select(test($allow) | not)) | unique' npm-audit.json)
+    UNALLOWED_COUNT=$(echo "$UNALLOWED" | jq 'length')
+    echo "critical=$CRIT  unallowed-high/critical-advisories=$UNALLOWED"
+    if [ "$CRIT" != "0" ] || [ "$UNALLOWED_COUNT" != "0" ]; then echo "New critical/high npm advisory on src/fe not covered by allowlist"; exit 1; fi
+  needs: [frontend-test]
+  rules:
+    - changes:
+        - src/fe/**/*
+        - node.dockerfile
+        - docker-compose.yml
+
+docker-build-validate:
+  stage: build-validate
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  before_script: *docker-before-script
+  script:
+    - docker compose config -q
+    - docker build --target runtime -f php.dockerfile .
+    - docker build --target runtime -f nginx.dockerfile .
+    - docker build --target runtime -f node.dockerfile .
+  needs: [backend-test, frontend-test]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"
