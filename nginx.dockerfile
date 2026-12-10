@@ -5,7 +5,7 @@
 # Laravel's standard public web root, not composer/build-generated, so no
 # cross-stage copy from php.dockerfile is needed.
 
-FROM nginx:1.31.9-alpine@sha256:90b6bd2aec278b16b98221d64deb1d6d35d164567f507ab0716e6053878315aa
+FROM nginx:1.31.11-alpine@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e
 
 COPY server/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY src/be/public /var/www/html/be/public
