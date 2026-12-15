@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "taskStarEx"
+abstract: "Interview task: User Management System with VueJS/Nuxt.js frontend (Vuex, Vuetify, Axios) and Laravel REST API backend; PostgreSQL database, Docker Compose stack with PHP-FPM, nginx, Node.js, PostgreSQL; includes Postman collection and unit tests"
+type: software
+authors:
+  - family-names: "Aghayev"
+    given-names: "Rasim"
+repository-code: "https://github.com/RasimAghayev/taskStarEx"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-15"
+keywords: []
