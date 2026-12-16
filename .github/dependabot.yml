@@ -3,6 +3,7 @@ updates:
   - package-ecosystem: "composer"
     directory: "/src/be"
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule:
       interval: "weekly"
       day: "monday"
@@ -18,6 +19,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/src/be"
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule:
       interval: "weekly"
       day: "monday"
@@ -33,6 +35,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/src/fe"
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule:
       interval: "weekly"
       day: "monday"
@@ -48,6 +51,7 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule:
       interval: "weekly"
       day: "monday"
@@ -62,6 +66,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule:
       interval: "weekly"
       day: "monday"
