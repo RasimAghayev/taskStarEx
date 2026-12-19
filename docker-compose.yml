@@ -40,7 +40,7 @@ services:
     restart: unless-stopped
 
   pgsql:
-    image: postgres:18.7@sha256:e754b839f447639b7004895f4d8a4bfcb4e9dbe3a1bc035f27f646562a16fd61
+    image: postgres:18.7@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d
     restart: unless-stopped
     shm_size: 128mb
     ports:
